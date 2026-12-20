@@ -275,7 +275,7 @@ td.c{text-align:center}
       <div class="panel">
         <h2>Prayer times</h2>
         <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="lon">Show prayer times in my plan</label>
-        <div class="row sp"><label>Place name<input id="lname"></label><label>Latitude<input id="llat" inputmode="decimal"></label><label>Longitude<input id="llng" inputmode="decimal"></label><label>Time zone (hours from UTC)<input id="ltz" inputmode="decimal"></label></div>
+        <div class="row sp"><label>Place name<input id="lname"></label><label>Latitude<input id="llat" inputmode="decimal"></label><label>Longitude<input id="llng" inputmode="decimal"></label><label>Your time zone (hours from UTC, 3 for Somalia)<input id="ltz" inputmode="decimal"></label></div>
         <p class="muted" id="lnote">Worked out each day for your place (Egyptian method, Shafi Asr). Add or take away minutes to match your masjid, or type a fixed time.</p>
         <table id="ptab"></table>
         <h2 class="sp">Clock</h2>
@@ -320,10 +320,18 @@ let manualOff = 0;    // minutes added to this device's wall clock
 try { manualOff = Number(localStorage.getItem('timeplanner.clockfix')) || 0; } catch (e) {}
 const deviceWall = () => Date.now() - new Date().getTimezoneOffset() * 60000;
 // Follow the computer's clock. Use internet time only when the computer is more than 5 minutes off.
-const tzH = () => { const t = S.loc?.tz; return t === '' || t == null ? -new Date().getTimezoneOffset()/60 : Number(t); };
+// Time zone in hours: the one set in Settings, or worked out from what the computer's clock shows.
+const setTz = () => { const t = S.loc?.tz; return t === '' || t == null || isNaN(Number(t)) ? null : Number(t); };
+const devTz = () => -new Date().getTimezoneOffset() / 60;
+function shownTz() { // a computer with a wrong time zone but the right clock on screen
+  if (serverOff == null) return null;
+  const diff = deviceWall() - (Date.now() + serverOff), off = Math.round(diff / 1800000) * 1800000;
+  return Math.abs(diff - off) < 120000 && Math.abs(off) <= 14 * 3600000 ? off / 3600000 : null;
+}
+const tzH = () => setTz() ?? shownTz() ?? devTz();
 const netWall = () => Date.now() + serverOff + tzH() * 3600000;
 const deviceOff = () => serverOff != null && Math.abs(deviceWall() - netWall()) > 300000;
-const NOW = () => serverOff != null ? (deviceOff() ? netWall() : deviceWall()) : deviceWall() + manualOff * 60000;
+const NOW = () => serverOff != null ? netWall() : deviceWall() + manualOff * 60000;
 async function syncClock() {
   try {
     const t0 = Date.now();
@@ -385,7 +393,7 @@ const weekStart = k => { const dw = keyDow(k); return addDays(k, -((dw + 1) % 7)
 // ---------- prayer times ----------
 function prayerCalc(k) {
   let [y,m,d] = k.split('-').map(Number);
-  const L = S.loc || {}, lat = Number(L.lat) || 0, lng = Number(L.lng) || 0, tz = L.tz === '' || L.tz == null ? -new Date().getTimezoneOffset()/60 : Number(L.tz), R = Math.PI/180;
+  const L = S.loc || {}, lat = Number(L.lat) || 0, lng = Number(L.lng) || 0, tz = tzH(), R = Math.PI/180;
   const sin=x=>Math.sin(x*R),cos=x=>Math.cos(x*R),tan=x=>Math.tan(x*R),asin=x=>Math.asin(x)/R,acos=x=>Math.acos(Math.max(-1,Math.min(1,x)))/R,atan2=(a,b)=>Math.atan2(a,b)/R,acot=x=>Math.atan(1/x)/R;
   const fx=(a,b)=>{a=a-b*Math.floor(a/b);return a<0?a+b:a};
   if (m <= 2) { y -= 1; m += 12; }
@@ -756,7 +764,7 @@ function fillForm(b) {
 function renderClock() {
   const d = shifted(), now = fmt(d.getUTCHours()*60 + d.getUTCMinutes());
   const dev = new Date(deviceWall()), devT = fmt(dev.getUTCHours()*60 + dev.getUTCMinutes());
-  $('clk').textContent = serverOff != null ? (deviceOff() ? 'Your computer shows ' + devT + ', which is wrong, so the app uses internet time: ' + now + '.' : 'The app follows your computer\'s clock: ' + now + '. It matches internet time.') : manualOff ? 'The app shows ' + now + ', using your correction. Your computer shows ' + devT + '.' : 'The app shows ' + now + ', taken from your computer. If that is wrong, type the real time and tap Correct the clock.';
+  $('clk').textContent = serverOff != null ? (deviceOff() ? 'Your computer shows ' + devT + ', which is wrong, so the app uses internet time: ' + now + '.' : 'The app shows ' + now + ', checked against internet time.') + (setTz() == null && shownTz() != null && shownTz() !== devTz() ? ' Your computer\'s time zone setting is wrong, so the app worked out yours from its clock.' : '') : manualOff ? 'The app shows ' + now + ', using your correction. Your computer shows ' + devT + '.' : 'The app shows ' + now + ', taken from your computer. If that is wrong, type the real time and tap Correct the clock.';
 }
 function renderCloud() {
   if (MODE !== 'cloud') return;
