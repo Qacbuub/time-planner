@@ -661,6 +661,7 @@ function renderToday() {
   renderRun('trun');
   $('tquick').innerHTML = ['web','yt','book','skill','social','rest','teach','other'].map(c => `<button type="button" data-q="${c}" style="--c:${CATS[c].c}">${esc(CATS[c].n)}</button>`).join('');
   $('thab').innerHTML = habitList(k);
+  $('tpray').parentElement.hidden = !S.loc?.on;
   const pn = prayerNotes(k);
   $('tpray').innerHTML = pn.length ? pn.map(x => `<li style="--c:${CATS.prayer.c}"><span>${PRN[x.n]} at ${fmt(x.at)} falls during ${esc(x.b.title)}</span></li>`).join('') : '<li style="--c:var(--ok)"><span>Every prayer today is outside your blocks.</span></li>';
 }
